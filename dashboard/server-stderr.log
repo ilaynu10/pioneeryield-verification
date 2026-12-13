@@ -1,0 +1,7 @@
+[31;1mMethodInvocationException: [0mC:\Users\FrontierYieldLLC\FrontierYieldLLC\root-5\dashboard\Dashboard-Server.ps1:6
+[36;1mLine |[0m
+[36;1m[36;1m   6 | [0m [36;1m$http.Start()[0m
+[36;1m     | [31;1m ~~~~~~~~~~~~~[0m
+[36;1m[31;1m[31;1m[36;1m     | [31;1mException calling "Start" with "0" argument(s): "Failed to listen on prefix 'http://localhost:8765/' because it[0m
+[36;1m[31;1m[31;1m[36;1m[31;1m[36;1m     | [31;1mconflicts with an existing registration on the machine."[0m
+[36;1m[31;1m[31;1m[36;1m[31;1m[36;1m[31;1m[0m

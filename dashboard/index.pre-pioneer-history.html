@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>FrontierYield LLC Sovereign Runtime</title>
+<style>
+body{margin:0;background:#0b0714;color:#fff;font-family:Segoe UI,Arial,sans-serif}
+header{background:#5b21b6;padding:24px 32px;border-bottom:2px solid #8b5cf6}
+header h1{margin:0;font-size:28px}
+header p{margin:6px 0 0;color:#ddd6fe}
+main{padding:28px;max-width:1100px;margin:auto}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:18px}
+.card{background:#171022;border:1px solid #39265a;border-radius:12px;padding:20px}
+.card h2{font-size:16px;color:#c4b5fd;margin-top:0}
+.status{color:#4ade80;font-weight:bold}
+.failure{color:#fb7185}
+.value{font-size:22px;font-weight:600}
+#activity{margin-top:22px}
+.job{padding:14px 0;border-bottom:1px solid #39265a}
+.job:last-child{border-bottom:0}
+.job-id{color:#a78bfa;font-family:Consolas,monospace}
+.payload{margin:7px 0}
+.meta{color:#9185a8;font-size:13px}
+small{color:#a78bfa}
+footer{padding:28px;text-align:center;color:#71658a}
+</style>
+<script src="https://sdk.minepi.com/pi-sdk.js"></script>
+</head>
+<body>
+<header>
+<h1>FrontierYield LLC</h1>
+<p>Sovereign Runtime Control</p>
+</header>
+
+<main>
+<div class="grid">
+<div class="card"><h2>Runtime</h2><div id="runtime" class="status">LOADING</div><small>Persistent sovereign runtime</small></div>
+<div class="card"><h2>Router</h2><div id="router" class="value">Loading...</div><small>Job routing layer</small></div>
+<div class="card"><h2>Worker</h2><div id="worker" class="value">Loading...</div><small>Execution layer</small></div>
+<div class="card"><h2>Completed</h2><div id="completed" class="value">0</div><small>Successful runtime jobs</small></div>
+<div class="card"><h2>Failed</h2><div id="failed" class="value failure">0</div><small>Failed runtime jobs</small></div>
+<div class="card"><h2>Pioneer Identity</h2><div id="piIdentity" class="value">Not authenticated</div><small id="piIdentityState">Pi identity pending</small><br><button id="piAuthButton" type="button" style="margin-top:12px;background:#7c3aed;color:white;border:0;border-radius:8px;padding:9px 14px;font-weight:600;cursor:pointer">Authenticate Pioneer</button></div>
+</div>
+
+<div id="navigator" class="card" style="margin-top:22px">
+<h2>Pioneer Resolution Navigator</h2>
+<p class="meta">Describe the issue exactly as the Pioneer sees it.</p>
+<textarea id="pioneerIssue" rows="4" style="width:100%;box-sizing:border-box;background:#0b0714;color:#fff;border:1px solid #39265a;border-radius:8px;padding:12px;font:inherit;resize:vertical" placeholder="Example: My KYC says more examinations are necessary before migration to Mainnet because of my region"></textarea>
+<button id="resolveButton" type="button" style="margin-top:12px;background:#7c3aed;color:white;border:0;border-radius:8px;padding:11px 18px;font-weight:600;cursor:pointer">Identify Resolution Path</button>
+<div id="resolutionResult" style="display:none;margin-top:18px">
+<div class="job-id" id="resolutionIssue"></div>
+<div class="payload" id="resolutionAction"></div>
+<div class="meta" id="resolutionSuccess"></div>
+<div class="meta" id="resolutionStage"></div>
+<div class="meta" id="resolutionCase"></div>
+</div>
+</div>
+<div id="activity" class="card">
+<h2>Runtime Activity</h2>
+<div id="jobs">Loading telemetry...</div>
+</div>
+</main>
+
+<footer id="updated">FrontierYield LLC Sovereign Runtime</footer>
+
+<script>
+Pi.init({version:"2.0",sandbox:true});
+async function loadRuntime(){
+ try{
+  const response=await fetch("runtime-data.json?time="+Date.now());
+  if(!response.ok) throw new Error("Telemetry unavailable");
+  const data=await response.json();
+
+  document.getElementById("runtime").textContent="● "+data.runtime;
+  document.getElementById("router").textContent=data.router;
+  document.getElementById("worker").textContent=data.worker;
+  document.getElementById("completed").textContent=data.completed_count;
+  document.getElementById("failed").textContent=data.failed_count;
+
+  const jobs=document.getElementById("jobs");
+  jobs.textContent="";
+
+  data.latest_jobs.forEach(job=>{
+   const item=document.createElement("div");
+   item.className="job";
+
+   const id=document.createElement("div");
+   id.className="job-id";
+   id.textContent=job.id+" · "+job.status;
+
+   const payload=document.createElement("div");
+   payload.className="payload";
+   payload.textContent=job.payload || "(no payload)";
+
+   const meta=document.createElement("div");
+   meta.className="meta";
+   meta.textContent=(job.routed_by||"Unknown router")+" → "+(job.executed_by||"Unknown worker");
+
+   item.append(id,payload,meta);
+   jobs.appendChild(item);
+  });
+
+  document.getElementById("updated").textContent=
+   "FrontierYield LLC · Telemetry generated "+new Date(data.generated_at).toLocaleString();
+ }catch(error){
+  document.getElementById("runtime").textContent="● TELEMETRY OFFLINE";
+  document.getElementById("runtime").className="failure";
+  document.getElementById("jobs").textContent=
+   "Start the local dashboard server to read runtime telemetry.";
+ }
+}
+async function resolvePioneerIssue(){
+ const input=document.getElementById("pioneerIssue");
+ const result=document.getElementById("resolutionResult");
+ const text=input.value.trim();
+ if(!text){result.style.display="block";document.getElementById("resolutionIssue").textContent="Enter a Pioneer issue first.";return}
+ try{
+  document.getElementById("resolveButton").disabled=true;
+  const response=await fetch("/resolve",{method:"POST",headers:{"Content-Type":"text/plain;charset=UTF-8"},body:text});
+  if(!response.ok)throw new Error("Resolution service unavailable");
+  const data=await response.json();
+  result.style.display="block";
+  document.getElementById("resolutionIssue").textContent="Issue: "+data.issue;
+  document.getElementById("resolutionAction").textContent="Action: "+data.action;
+  document.getElementById("resolutionSuccess").textContent="Success: "+data.success;
+  document.getElementById("resolutionStage").textContent="Stage: "+data.stage;
+  document.getElementById("resolutionCase").textContent="Case: "+data.case_id;
+ }catch(error){
+  result.style.display="block";
+  document.getElementById("resolutionIssue").textContent="Resolution service unavailable.";
+ }finally{
+  document.getElementById("resolveButton").disabled=false;
+ }
+}
+async function authenticatePioneer(){
+ const identity=document.getElementById("piIdentity");
+ const state=document.getElementById("piIdentityState");
+ const button=document.getElementById("piAuthButton");
+ try{
+  button.disabled=true;
+  state.textContent="Authenticating with Pi...";
+  const auth=await Pi.authenticate(["username"],function(payment){console.warn("Incomplete payment",payment);});
+  const response=await fetch("/pi/verify",{method:"POST",headers:{"Content-Type":"text/plain;charset=UTF-8"},body:auth.accessToken});
+  if(!response.ok)throw new Error("Pi identity verification failed");
+  const verified=await response.json();
+  const user=verified.user || verified;
+  identity.textContent=user.username;
+  state.textContent="Pi identity verified";
+ }catch(error){
+  identity.textContent="Authentication failed";
+  state.textContent=error.message || "Pi authentication unavailable";
+ }finally{
+  button.disabled=false;
+ }
+}
+document.getElementById("piAuthButton").addEventListener("click",authenticatePioneer);
+document.getElementById("resolveButton").addEventListener("click",resolvePioneerIssue);
+loadRuntime();
+setInterval(loadRuntime,5000);
+</script>
+</body>
+</html>
+
+
+
+
+
+
+
+
